@@ -76,6 +76,17 @@
       "addedBy": "u7",
       "repeat": "yearly",
       "repeatUntil": ""
+    },
+    {
+      "id": "719c39d8-7d29-43e7-980a-6d6e3f304c2d",
+      "title": "Luke's job shift",
+      "date": "2026-12-21",
+      "startTime": "08:00",
+      "endTime": "12:45",
+      "notes": "EAST VICTORIA PARK WA · PI: Production Intermediate · 4:45hrs",
+      "addedBy": "u1",
+      "repeat": "",
+      "repeatUntil": ""
     }
   ]
 }

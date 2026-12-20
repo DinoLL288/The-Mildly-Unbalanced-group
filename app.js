@@ -940,7 +940,12 @@
     editingEventId = ev ? ev.id : null;
 
     $('eventModalTitle').textContent = ev ? 'Edit event' : 'Add event';
-    $('eventModalSub').textContent = ev ? 'Update this shared event.' : 'Add a shared event for the group.';
+    // Whose event this is matters once several people add shifts — the
+    // roster scanner saves addedBy, and the agenda already shows it, so
+    // show it here too when someone opens an event to check or change it.
+    $('eventModalSub').textContent = ev
+      ? (ev.addedBy ? `Added by ${userName(ev.addedBy)} — update this shared event.` : 'Update this shared event.')
+      : 'Add a shared event for the group.';
     $('eventTitle').value = ev ? ev.title : '';
     $('eventDate').value = ev ? ev.date : (date || todayISO());
     $('eventStartTime').value = ev ? evStart(ev) : '';
@@ -1135,6 +1140,21 @@
 
     renderCalendarAll();
     renderUnavailPanel();
+
+    // Roster scanner (roster-scan-ui.js) calls this after it adds shifts,
+    // so the new events show without reloading the page.
+    window.mugReloadCalendar = async () => {
+      try {
+        const json = await api('/api/calendar');
+        if (Array.isArray(json.events)) {
+          calEvents = json.events;
+          renderCalendarAll();
+        }
+      } catch (e) {
+        setStatus('Could not reload the calendar. ' + e.message, 'err');
+      }
+    };
+
     try {
       const [calJson, unavailJson, todoJson] = await Promise.all([
         api('/api/calendar'),

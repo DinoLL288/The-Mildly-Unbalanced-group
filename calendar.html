@@ -65,6 +65,24 @@
     </section>
 
     <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>📋 Add shifts from a screenshot</h2>
+          <p class="muted small">Pick a photo of a work roster (like the McDonald's myJob roster). It's read on this device only — it's never uploaded or saved. Check the shifts it finds, then add them to the calendar as your job shifts.</p>
+        </div>
+      </div>
+      <div class="add-row">
+        <label class="btn btn-primary" for="rosterFile">Choose a screenshot</label>
+        <input id="rosterFile" type="file" accept="image/*" hidden>
+      </div>
+      <p class="roster-status" id="rosterStatus" role="status"></p>
+      <div class="roster-preview" id="rosterPreview" hidden></div>
+      <div class="add-row" style="margin-top:12px;">
+        <button class="btn btn-primary" id="saveRosterShifts" type="button" hidden>Add to calendar</button>
+      </div>
+    </section>
+
+    <section class="panel">
       <h2>📲 Sync to your calendar</h2>
       <p class="muted small">Events, dated to-dos and unavailability sync into Google Calendar or Apple Calendar with this subscribe link. Anyone with the link can see the calendar, so keep it in the group.</p>
       <div class="field-row" style="align-items:flex-end;">
@@ -137,5 +155,6 @@
   <script src="dialog.js"></script>
   <script src="app.js"></script>
   <script src="stickers.js"></script>
+  <script type="module" src="roster-scan-ui.js?v=2"></script>
 </body>
 </html>

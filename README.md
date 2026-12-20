@@ -128,6 +128,9 @@ style.css           all the styling
 app.js              all the page logic (one file, runs on every page)
 dialog.js           the custom popup (same as the Charlotte- site)
 stickers.js         stickers everywhere, incl. calm mode (same as the Charlotte- site)
+roster-scan.js      work roster screenshot parser (shared unchanged with the Charlotte- site and common-assets)
+roster-scan-ui.js   roster scan wiring for the calendar page (group calendar API + accounts)
+tests/              node tests for the roster scanner (parser + page wiring)
 avatars/            uploaded profile pictures
 stickers/           imported sticker images
 favicon.svg         site icon
@@ -135,3 +138,14 @@ data/               the shared data, as JSON
 functions/api/      Cloudflare Pages Functions that read/write the data
 wrangler.toml       Cloudflare Pages config for local dev
 ```
+
+## Tests
+
+```sh
+node --test tests/roster-scan.test.mjs tests/roster-scan-wiring.test.mjs tests/roster-scan-ui.test.mjs
+```
+
+The roster parser tests run the exact text of a McDonald's myJob roster
+screenshot through `parseRosterText`; the wiring tests check the calendar
+page has the scan section and the UI posts the group calendar shape
+(`action: 'add'` with `addedBy`), not the Charlotte- one.

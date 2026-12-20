@@ -789,6 +789,13 @@
     if (!start) return '';
     return ev.endTime ? start + '–' + ev.endTime : start;
   };
+  
+  // A job shift makes its owner unavailable for that time. The roster
+    // scanner titles shifts "<name>'s job shift" and always saves addedBy,
+    // so a shift is recognised by its title plus its owner — no extra data
+    // is stored, and deleting the shift removes the unavailability too.
+    const isJobShift = (ev) => Boolean(ev && ev.addedBy && typeof ev.title === 'string' && ev.title.endsWith("'s job shift'"));
+  
 
   function dateISO(y, m, d) {
     return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');

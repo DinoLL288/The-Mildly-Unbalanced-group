@@ -874,6 +874,7 @@
       const iso = dateISO(cy, cm, cd);
       const dayEvents = byDate[iso] || [];
       const dayUnavail = unavailByDate[iso] || [];
+      const dayShiftUnavail = dayEvents.filter(isJobShift).filter(ev => !dayUnavail.some(entry => entry.user === ev.addedBy));
       const dayTodos = todosByDate[iso] || [];
       const isToday = iso === today;
       const shown = dayEvents.slice(0, 2);
@@ -891,6 +892,7 @@
         ${more > 0 ? `<div class="cal-event-more">+${more} more</div>` : ''}
         ${dayTodos.map(todo => `<div class="cal-todo" data-todo-id="${esc(todo.id)}" title="To-do: ${esc(todo.text)}">✅ ${esc(todo.text)}${todo.startTime ? ` <span class="cal-event-time">${esc(todo.startTime + (todo.endTime ? '–' + todo.endTime : ''))}</span>` : ''}</div>`).join('')}
         ${dayUnavail.map(entry => `<div class="cal-unavail" title="${esc(userName(entry.user))} is unavailable">🚫 ${avatarBadge(entry.user, 'mini-pfp-tiny')} ${esc(userName(entry.user))}</div>`).join('')}
+        ${dayShiftUnavail.map(ev => `<div class="cal-unavail" title="${esc(userName(ev.addedBy))} is unavailable${evTimeLabel(ev) ? ' ' + esc(evTimeLabel(ev)) : ''} (job shift)">🚫 ${avatarBadge(ev.addedBy, 'mini-pfp-tiny')} ${esc(userName(ev.addedBy))}${evTimeLabel(ev) ? ` <span class="cal-event-time">${esc(evTimeLabel(ev))}</span>` : ''}</div>`).join('')}
       </div>`;
     }
     grid.innerHTML = html;

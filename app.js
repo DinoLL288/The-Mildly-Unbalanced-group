@@ -1044,10 +1044,25 @@
     const mine = unavailEntries
       .filter(entry => entry.user === me && entry.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date));
+      // My job shifts count as unavailability for their times, derived from
+      // the calendar — no entry is stored, so deleting the shift clears it.
+      // (Repeats are not expanded here; the day cells expand them.)
+      const myShifts = calEvents
+        .filter(ev => isJobShift(ev) && ev.addedBy === me && ev.date >= today)
+        .sort((a, b) => a.date.localeCompare(b.date) || (evStart(a) || '99:99').localeCompare(evStart(b) || '99:99'));
 
     const empty = $('unavailEmpty');
-    if (empty) empty.hidden = mine.length !== 0;
+    if (empty) empty.hidden = mine.length + myShifts.length !== 0;
 
+    const shiftRows = myShifts.map(ev => `
+          <div class="list-item">
+                  <div class="item-info">
+                            <span class="item-title">🚫 ${esc(formatDate(ev.date))}${evTimeLabel(ev) ? ` · ${esc(evTimeLabel(ev))}` : ''}</span>
+                                      <span class="item-meta">Job shift — remove it from the calendar to clear this.</span>
+                                              </div>
+                                                    </div>
+                                                      `).join('');
+    
     list.innerHTML = mine.map(entry => `
       <div class="list-item">
         <div class="item-info">
@@ -1055,7 +1070,7 @@
         </div>
         <button class="btn btn-danger btn-small" type="button" data-remove-unavail="${esc(entry.id)}">Remove</button>
       </div>
-    `).join('');
+    `).join('') + shiftRows;
 
     list.querySelectorAll('[data-remove-unavail]').forEach(btn => {
       btn.addEventListener('click', async () => {

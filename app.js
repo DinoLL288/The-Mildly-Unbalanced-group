@@ -921,7 +921,7 @@
       const dayEvents = byDate[iso] || [];
       const dayUnavail = unavailByDate[iso] || [];
       const dayShiftUnavail = uniqueShifts(dayEvents.filter(isJobShift).filter(ev => !dayUnavail.some(entry => entry.user === ev.addedBy)));
-      const overnightnavail = uniquehifts((byate[addays(iso, -1)] || []).filter(isobhift).filter(ev => overnightnd(ev) && !daynavail.some(entry => entry.user === ev.addedy)));
+      const overnightUnavail = uniqueShifts((byDate[addDaysISO(iso, -1)] || []).filter(isJobShift).filter(ev => overnightEnd(ev) && !dayUnavail.some(entry => entry.user === ev.addedBy)));
       const dayTodos = todosByDate[iso] || [];
       const isToday = iso === today;
       const shown = dayEvents.slice(0, 2);
@@ -940,7 +940,7 @@
         ${dayTodos.map(todo => `<div class="cal-todo" data-todo-id="${esc(todo.id)}" title="To-do: ${esc(todo.text)}">✅ ${esc(todo.text)}${todo.startTime ? ` <span class="cal-event-time">${esc(todo.startTime + (todo.endTime ? '–' + todo.endTime : ''))}</span>` : ''}</div>`).join('')}
         ${dayUnavail.map(entry => `<div class="cal-unavail" title="${esc(userName(entry.user))} is unavailable">🚫 ${avatarBadge(entry.user, 'mini-pfp-tiny')} ${esc(userName(entry.user))}</div>`).join('')}
         ${dayShiftUnavail.map(ev => `<div class="cal-unavail" title="${esc(userName(ev.addedBy))} is unavailable${shiftTimeLabel(ev) ? ' ' + esc(shiftTimeLabel(ev)) : ''} (job shift)">🚫 ${avatarBadge(ev.addedBy, 'mini-pfp-tiny')} ${esc(userName(ev.addedBy))}${shiftTimeLabel(ev) ? ` <span class="cal-event-time">${esc(shiftTimeLabel(ev))}</span>` : ''}</div>`).join('')}
-        ${overnightnavail.map(ev => `<div class="cal-unavail" title="${esc(userame(ev.addedy))} is unavailable until ${esc(overnightnd(ev))} (job shift)">🚫 ${avataradge(ev.addedy, 'mini-pfp-tiny')} ${esc(userame(ev.addedy))} <span class="cal-event-time">until ${esc(overnightnd(ev))}</span></div>`).join('')}
+        ${overnightUnavail.map(ev => `<div class="cal-unavail" title="${esc(userName(ev.addedBy))} is unavailable until ${esc(overnightEnd(ev))} (job shift)">🚫 ${avatarBadge(ev.addedBy, 'mini-pfp-tiny')} ${esc(userName(ev.addedBy))} <span class="cal-event-time">until ${esc(overnightEnd(ev))}</span></div>`).join('')}
       </div>`;
     }
     grid.innerHTML = html;

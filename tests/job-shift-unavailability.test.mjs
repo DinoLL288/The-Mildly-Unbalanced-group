@@ -19,12 +19,26 @@ test('a job shift is recognised by its roster-scanner title and its owner', () =
   assert.ok(app.includes('.trim()'), 'title match should ignore surrounding space');
 });
 
-test('calendar day cells show a shift as unavailability for its time', () => {
+test('a job shift shows once, as one card carrying both the shift and the unavailability', () => {
   const app = read('app.js');
-  assert.ok(app.includes('dayShiftUnavail'), 'day cells should derive unavailability from shifts');
-  assert.ok(app.includes('dayEvents.filter(isJobShift)'), 'derived rows should come from the day’s expanded events');
-  assert.ok(app.includes('(job shift)'), 'derived rows should say they come from a job shift');
-  assert.ok(app.includes('shiftTimeLabel(ev)'), 'derived rows should show the shift’s full time range');
+  assert.ok(app.includes('shiftCard'), 'app should have one merged shift card');
+  assert.ok(!app.includes('dayShiftUnavail'), 'there should be no separate derived shift row any more');
+  assert.ok(app.includes('isJobShift(ev) ? shiftCard(ev)'), 'a shown shift should render as the merged card');
+  assert.ok(app.includes('hiddenShifts'), 'a shift past the two shown events should still get its card');
+  assert.ok(app.includes('hiddenShifts.map(ev => shiftCard(ev))'), 'hidden shifts should render as merged cards');
+  // The day's shifts are deduped before anything renders, so a shift can
+  // never show twice (once shown, once as an identical copy further down).
+  assert.ok(app.includes('dayShifts'), 'the day’s shifts should be deduped as a whole');
+  assert.ok(app.includes('dayEvents.slice(2).filter(isJobShift)'), 'hidden shifts should come from the deduped list');
+  // "+N more" counts only what is actually hidden — hidden shifts are
+  // shown below as their own cards, so they are not counted.
+  assert.ok(app.includes('dayEvents.length - shown.length - hiddenShifts.length'), 'the +N more count should exclude hidden shifts');
+  // The merged card is the shift itself: tappable to edit, marked unavailable.
+  const card = app.slice(app.indexOf('const shiftCard'), app.indexOf('function dateISO'));
+  assert.ok(card.includes('data-event-id'), 'the merged card should keep data-event-id so tapping opens the shift');
+  assert.ok(card.includes('🚫'), 'the merged card should carry the unavailable mark');
+  assert.ok(card.includes('shiftTimeLabel(ev)'), 'the merged card should show the full time range');
+  assert.ok(card.includes('(job shift)'), 'the merged card should say it is a job shift');
 });
 
 test('night shifts show their overnight end and cover the next morning', () => {
@@ -36,9 +50,9 @@ test('night shifts show their overnight end and cover the next morning', () => {
   assert.ok(app.includes('shiftEndDate'), 'the panel should keep a night shift while it runs into today');
 });
 
-test('a stored unavailability entry is not doubled by the same person’s shift', () => {
+test('a stored unavailability entry still shows its own row', () => {
   const app = read('app.js');
-  assert.ok(app.includes('!dayUnavail.some(entry => entry.user === ev.addedBy)'), 'a shift should be skipped when its owner already has a stored entry that day');
+  assert.ok(app.includes('dayUnavail.map(entry =>'), 'stored entries should still render their own rows');
 });
 
 test('identical shifts saved twice show once', () => {

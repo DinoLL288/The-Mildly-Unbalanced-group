@@ -843,6 +843,15 @@
     });
   };
 
+  // One card for a job shift: the shift itself, marked unavailable. The
+  // day cell used to show the shift and then a second row for the same
+  // shift — the same fact twice. A shift is an event you tap to edit, so
+  // the card keeps data-event-id and the full time range (shiftTimeLabel).
+  const shiftCard = (ev) => `<div class="cal-event" data-event-id="${esc(ev.id)}" title="${esc(userName(ev.addedBy))} is unavailable${shiftTimeLabel(ev) ? ' ' + esc(shiftTimeLabel(ev)) : ''} (job shift)">
+    <span class="cal-event-title">🚫 ${ev.addedBy ? avatarBadge(ev.addedBy, 'mini-pfp-tiny') + ' ' : ''}${ev.repeat ? '🔁 ' : ''}${esc(ev.title)}</span>
+    ${shiftTimeLabel(ev) ? `<span class="cal-event-time">${esc(shiftTimeLabel(ev))}</span>` : ''}
+  </div>`;
+
   function dateISO(y, m, d) {
     return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
   }
@@ -918,28 +927,36 @@
       if (dayNum < 1) { muted = true; const pm = new Date(year, month, 0); cy = pm.getFullYear(); cm = pm.getMonth(); cd = prevMonthDays + dayNum; }
       else if (dayNum > daysInMonth) { muted = true; const nm = new Date(year, month + 1, 1); cy = nm.getFullYear(); cm = nm.getMonth(); cd = dayNum - daysInMonth; }
       const iso = dateISO(cy, cm, cd);
-      const dayEvents = byDate[iso] || [];
+      // Dedupe the day's shifts first, so one shift can never render twice
+      // (a shown shift plus an identical copy further down the list).
+      const allEvents = byDate[iso] || [];
+      const dayShifts = uniqueShifts(allEvents.filter(isJobShift));
+      const dayEvents = allEvents.filter(ev => !isJobShift(ev) || dayShifts.includes(ev));
       const dayUnavail = unavailByDate[iso] || [];
-      const dayShiftUnavail = uniqueShifts(dayEvents.filter(isJobShift).filter(ev => !dayUnavail.some(entry => entry.user === ev.addedBy)));
       const overnightUnavail = uniqueShifts((byDate[addDaysISO(iso, -1)] || []).filter(isJobShift).filter(ev => overnightEnd(ev) && !dayUnavail.some(entry => entry.user === ev.addedBy)));
       const dayTodos = todosByDate[iso] || [];
       const isToday = iso === today;
       const shown = dayEvents.slice(0, 2);
-      const more = dayEvents.length - shown.length;
+      // A shift past the two shown events still needs its one card — it
+      // hides behind "+N more" otherwise, and the unavailability with it.
+      const hiddenShifts = dayEvents.slice(2).filter(isJobShift);
+      // "+N more" counts only what is actually hidden — hidden shifts are
+      // shown below as their own cards, so they are not counted here.
+      const more = dayEvents.length - shown.length - hiddenShifts.length;
 
       html += `<div class="cal-day ${muted ? 'muted' : ''} ${isToday ? 'today' : ''}" data-date="${iso}" role="button" tabindex="0" aria-label="Open ${iso}">
         <div class="cal-day-head">
           <span class="cal-day-num">${cd}</span>
           ${isToday ? '<span class="cal-today-tag">Today</span>' : ''}
         </div>
-        ${shown.map(ev => `<div class="cal-event" data-event-id="${esc(ev.id)}">
+        ${shown.map(ev => isJobShift(ev) ? shiftCard(ev) : `<div class="cal-event" data-event-id="${esc(ev.id)}">
           <span class="cal-event-title">${ev.addedBy ? avatarBadge(ev.addedBy, 'mini-pfp-tiny') + ' ' : ''}${ev.repeat ? '🔁 ' : ''}${esc(ev.title)}</span>
           ${evTimeLabel(ev) ? `<span class="cal-event-time">${esc(evTimeLabel(ev))}</span>` : ''}
         </div>`).join('')}
         ${more > 0 ? `<div class="cal-event-more">+${more} more</div>` : ''}
         ${dayTodos.map(todo => `<div class="cal-todo" data-todo-id="${esc(todo.id)}" title="To-do: ${esc(todo.text)}">✅ ${esc(todo.text)}${todo.startTime ? ` <span class="cal-event-time">${esc(todo.startTime + (todo.endTime ? '–' + todo.endTime : ''))}</span>` : ''}</div>`).join('')}
         ${dayUnavail.map(entry => `<div class="cal-unavail" title="${esc(userName(entry.user))} is unavailable">🚫 ${avatarBadge(entry.user, 'mini-pfp-tiny')} ${esc(userName(entry.user))}</div>`).join('')}
-        ${dayShiftUnavail.map(ev => `<div class="cal-unavail" title="${esc(userName(ev.addedBy))} is unavailable${shiftTimeLabel(ev) ? ' ' + esc(shiftTimeLabel(ev)) : ''} (job shift)">🚫 ${avatarBadge(ev.addedBy, 'mini-pfp-tiny')} ${esc(userName(ev.addedBy))}${shiftTimeLabel(ev) ? ` <span class="cal-event-time">${esc(shiftTimeLabel(ev))}</span>` : ''}</div>`).join('')}
+        ${hiddenShifts.map(ev => shiftCard(ev)).join('')}
         ${overnightUnavail.map(ev => `<div class="cal-unavail" title="${esc(userName(ev.addedBy))} is unavailable until ${esc(overnightEnd(ev))} (job shift)">🚫 ${avatarBadge(ev.addedBy, 'mini-pfp-tiny')} ${esc(userName(ev.addedBy))} <span class="cal-event-time">until ${esc(overnightEnd(ev))}</span></div>`).join('')}
       </div>`;
     }

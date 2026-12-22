@@ -789,6 +789,68 @@
     if (!start) return '';
     return ev.endTime ? start + '–' + ev.endTime : start;
   };
+  
+  // A job shift makes its owner unavailable for that time. The roster
+  // scanner titles shifts "<name>'s job shift" and always saves addedBy,
+  // so a shift is recognised by its title plus its owner — no extra data
+  // is stored, and deleting the shift removes the unavailability too.
+  // Older shifts saved without addedBy cannot be attributed to anyone,
+  // so they are skipped. A manually titled event that matches also counts
+  // — same trust as the rest of this no-password site.
+  const isJobShift = (ev) => Boolean(ev && ev.addedBy && typeof ev.title === 'string' && ev.title.trim().replace(/\u2019/g, "'").endsWith("'s job shift"));
+
+  // A night shift's end time is not stored as endTime (it is '' — the
+  // roster scanner puts it in the notes as "Ends 6:00 AM (next day)".
+  // Parse it back out so the row can show the full overnight range.
+  // Returns the end time as 24-hour "HH:MM", or '' when it is not there.
+  const overnightEnd = (ev) => {
+    if (!ev || typeof ev.notes !== 'string') return '';
+    const m = /Ends (\d{1,2}):(\d{2})(?:\s*([AP]M))? \(next day\)/i.exec(ev.notes);
+    if (!m) return '';
+    let h = Number(m[1]);
+    const marker = (m[3] || '').toUpperCase();
+    if (marker === 'PM' && h !== 12) h += 12;
+    if (marker === 'AM' && h === 12) h = 0;
+    return String(h).padStart(2, '0') + ':' + m[2];
+  };
+
+  // The time range a shift blocks, in the same 24-hour form as evTimeLabel.
+  // A night shift shows its overnight end; a shift with no start shows ''.
+  const shiftTimeLabel = (ev) => {
+    const start = evStart(ev);
+    if (!start) return '';
+    const end = ev.endTime || overnightEnd(ev);
+    return end ? start + '–' + end : start;
+  };
+
+  function addDaysISO(iso, n) {
+    const d = new Date(iso + 'T00:00:00');
+    if (Number.isNaN(d.getTime())) return iso;
+    d.setDate(d.getDate() + n);
+    return dateISO(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  const shiftEndDate = (ev) => (overnightEnd(ev) ? addDaysISO(ev.date, 1) : ev.date);
+
+  // The same shift saved twice (re-running the scanner) should show once.
+  const uniqueShifts = (list) => {
+    const seen = new Set();
+    return list.filter(ev => {
+      const key = [ev.addedBy, ev.date, evStart(ev), ev.endTime || overnightEnd(ev)].join('|');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+
+  // One card for a job shift: the shift itself, marked unavailable. The
+  // day cell used to show the shift and then a second row for the same
+  // shift — the same fact twice. A shift is an event you tap to edit, so
+  // the card keeps data-event-id and the full time range (shiftTimeLabel).
+  const shiftCard = (ev) => `<div class="cal-event" data-event-id="${esc(ev.id)}" title="${esc(userName(ev.addedBy))} is unavailable${shiftTimeLabel(ev) ? ' ' + esc(shiftTimeLabel(ev)) : ''} (job shift)">
+    <span class="cal-event-title">🚫 ${ev.addedBy ? avatarBadge(ev.addedBy, 'mini-pfp-tiny') + ' ' : ''}${ev.repeat ? '🔁 ' : ''}${esc(ev.title)}</span>
+    ${shiftTimeLabel(ev) ? `<span class="cal-event-time">${esc(shiftTimeLabel(ev))}</span>` : ''}
+  </div>`;
 
   function dateISO(y, m, d) {
     return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
@@ -865,25 +927,37 @@
       if (dayNum < 1) { muted = true; const pm = new Date(year, month, 0); cy = pm.getFullYear(); cm = pm.getMonth(); cd = prevMonthDays + dayNum; }
       else if (dayNum > daysInMonth) { muted = true; const nm = new Date(year, month + 1, 1); cy = nm.getFullYear(); cm = nm.getMonth(); cd = dayNum - daysInMonth; }
       const iso = dateISO(cy, cm, cd);
-      const dayEvents = byDate[iso] || [];
+      // Dedupe the day's shifts first, so one shift can never render twice
+      // (a shown shift plus an identical copy further down the list).
+      const allEvents = byDate[iso] || [];
+      const dayShifts = uniqueShifts(allEvents.filter(isJobShift));
+      const dayEvents = allEvents.filter(ev => !isJobShift(ev) || dayShifts.includes(ev));
       const dayUnavail = unavailByDate[iso] || [];
+      const overnightUnavail = uniqueShifts((byDate[addDaysISO(iso, -1)] || []).filter(isJobShift).filter(ev => overnightEnd(ev) && !dayUnavail.some(entry => entry.user === ev.addedBy)));
       const dayTodos = todosByDate[iso] || [];
       const isToday = iso === today;
       const shown = dayEvents.slice(0, 2);
-      const more = dayEvents.length - shown.length;
+      // A shift past the two shown events still needs its one card — it
+      // hides behind "+N more" otherwise, and the unavailability with it.
+      const hiddenShifts = dayEvents.slice(2).filter(isJobShift);
+      // "+N more" counts only what is actually hidden — hidden shifts are
+      // shown below as their own cards, so they are not counted here.
+      const more = dayEvents.length - shown.length - hiddenShifts.length;
 
       html += `<div class="cal-day ${muted ? 'muted' : ''} ${isToday ? 'today' : ''}" data-date="${iso}" role="button" tabindex="0" aria-label="Open ${iso}">
         <div class="cal-day-head">
           <span class="cal-day-num">${cd}</span>
           ${isToday ? '<span class="cal-today-tag">Today</span>' : ''}
         </div>
-        ${shown.map(ev => `<div class="cal-event" data-event-id="${esc(ev.id)}">
+        ${shown.map(ev => isJobShift(ev) ? shiftCard(ev) : `<div class="cal-event" data-event-id="${esc(ev.id)}">
           <span class="cal-event-title">${ev.addedBy ? avatarBadge(ev.addedBy, 'mini-pfp-tiny') + ' ' : ''}${ev.repeat ? '🔁 ' : ''}${esc(ev.title)}</span>
           ${evTimeLabel(ev) ? `<span class="cal-event-time">${esc(evTimeLabel(ev))}</span>` : ''}
         </div>`).join('')}
         ${more > 0 ? `<div class="cal-event-more">+${more} more</div>` : ''}
         ${dayTodos.map(todo => `<div class="cal-todo" data-todo-id="${esc(todo.id)}" title="To-do: ${esc(todo.text)}">✅ ${esc(todo.text)}${todo.startTime ? ` <span class="cal-event-time">${esc(todo.startTime + (todo.endTime ? '–' + todo.endTime : ''))}</span>` : ''}</div>`).join('')}
         ${dayUnavail.map(entry => `<div class="cal-unavail" title="${esc(userName(entry.user))} is unavailable">🚫 ${avatarBadge(entry.user, 'mini-pfp-tiny')} ${esc(userName(entry.user))}</div>`).join('')}
+        ${hiddenShifts.map(ev => shiftCard(ev)).join('')}
+        ${overnightUnavail.map(ev => `<div class="cal-unavail" title="${esc(userName(ev.addedBy))} is unavailable until ${esc(overnightEnd(ev))} (job shift)">🚫 ${avatarBadge(ev.addedBy, 'mini-pfp-tiny')} ${esc(userName(ev.addedBy))} <span class="cal-event-time">until ${esc(overnightEnd(ev))}</span></div>`).join('')}
       </div>`;
     }
     grid.innerHTML = html;
@@ -1035,10 +1109,29 @@
     const mine = unavailEntries
       .filter(entry => entry.user === me && entry.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date));
+    // My job shifts count as unavailability for their times, derived from
+    // the calendar — no entry is stored, so deleting the shift clears it.
+    // Repeats are expanded like the agenda (120 days), and a night shift
+    // that started yesterday still counts while it runs into today.
+    const horizonDate = new Date(today + 'T00:00:00');
+    horizonDate.setDate(horizonDate.getDate() + 120);
+    const horizon = dateISO(horizonDate.getFullYear(), horizonDate.getMonth(), horizonDate.getDate());
+    const myShifts = uniqueShifts(expandEvents(calEvents, addDaysISO(today, -1), horizon)
+      .filter(ev => isJobShift(ev) && ev.addedBy === me && shiftEndDate(ev) >= today)
+      .sort((a, b) => a.date.localeCompare(b.date) || (evStart(a) || '99:99').localeCompare(evStart(b) || '99:99')));
 
     const empty = $('unavailEmpty');
-    if (empty) empty.hidden = mine.length !== 0;
+    if (empty) empty.hidden = mine.length + myShifts.length !== 0;
 
+    const shiftRows = myShifts.map(ev => `
+      <div class="list-item">
+        <div class="item-info">
+          <span class="item-title">🚫 ${esc(formatDate(ev.date))}${shiftTimeLabel(ev) ? ` · ${esc(shiftTimeLabel(ev))}` : ''}</span>
+          <span class="item-meta">Job shift — remove it from the calendar to clear this.</span>
+        </div>
+      </div>
+  `).join('');
+    
     list.innerHTML = mine.map(entry => `
       <div class="list-item">
         <div class="item-info">
@@ -1046,7 +1139,7 @@
         </div>
         <button class="btn btn-danger btn-small" type="button" data-remove-unavail="${esc(entry.id)}">Remove</button>
       </div>
-    `).join('');
+    `).join('') + shiftRows;
 
     list.querySelectorAll('[data-remove-unavail]').forEach(btn => {
       btn.addEventListener('click', async () => {

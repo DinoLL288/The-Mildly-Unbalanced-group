@@ -175,6 +175,17 @@
       "addedBy": "u1",
       "repeat": "",
       "repeatUntil": ""
+    },
+    {
+      "id": "15ded608-794b-47d6-8e31-4e80a4011228",
+      "title": "Luke's job shift",
+      "date": "2027-01-03",
+      "startTime": "08:00",
+      "endTime": "11:30",
+      "notes": "EAST VICTORIA PARK WA · PB: Production Beginner · 3:30hrs",
+      "addedBy": "u1",
+      "repeat": "",
+      "repeatUntil": ""
     }
   ]
 }

@@ -131,6 +131,17 @@
       "addedBy": "u1",
       "repeat": "",
       "repeatUntil": ""
+    },
+    {
+      "id": "0806cd6d-c399-4e3e-8b57-1555a3c559d8",
+      "title": "Luke's job shift",
+      "date": "2026-12-29",
+      "startTime": "11:30",
+      "endTime": "19:00",
+      "notes": "Break 3:30 PM - 4:00 PM · EAST VICTORIA PARK WA · PI: Production Intermediate, PB:Production Beginner · 7:00hrs + 0:30hrs Break",
+      "addedBy": "u1",
+      "repeat": "",
+      "repeatUntil": ""
     }
   ]
 }
